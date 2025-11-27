@@ -91,10 +91,17 @@ load_dotenv()
 
 # Configure with Salesforce credentials from environment variables
 sf_client = SalesforceClient()
-if not sf_client.connect():
-    print("Failed to initialize Salesforce connection")
-    # Optionally exit here if Salesforce is required
-    # sys.exit(1)
+# Delay connection until first tool call to avoid blocking during initialization
+# if not sf_client.connect():
+#     print("Failed to initialize Salesforce connection")
+#     # Optionally exit here if Salesforce is required
+#     # sys.exit(1)
+
+def ensure_sf_connection():
+    """Ensure Salesforce connection is established"""
+    if not sf_client.sf:
+        if not sf_client.connect():
+            raise ValueError("Failed to establish Salesforce connection. Please check your credentials.")
 
 # Add tool capabilities to run SOQL queries
 @server.list_tools()
@@ -314,6 +321,9 @@ async def handle_list_tools() -> list[types.Tool]:
 
 @server.call_tool()
 async def handle_call_tool(name: str, arguments: dict[str, str]) -> list[types.TextContent]:
+    # Ensure Salesforce connection is established
+    ensure_sf_connection()
+    
     if name == "run_soql_query":
         query = arguments.get("query")
         if not query:
